@@ -47,6 +47,12 @@ void nsx_diag_set_version(const char *v);
 /* append a line to a diagnostics file and put it on the disk */
 void nsx_diag_note(const char *path, const char *text);
 
+/* last operating-system error (GetLastError on the console, errno on the PC) */
+unsigned long nsx_last_os_error(void);
+/* why a log file cannot be created: tries CreateFile directly and a kernel mutex */
+void nsx_log_probe(const char *path, unsigned long *create_err, int *mutex_status);
+void nsx_sleep_ms(unsigned ms);
+
 /* failed assertions so far (written to D:\NSX-ERROR.LOG) */
 unsigned nsx_assert_count(void);
 

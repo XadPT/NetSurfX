@@ -1,8 +1,14 @@
-NetSurfX 0.9.3 (test build) - the NetSurf web browser for the original Xbox
+NetSurfX 0.9.4 (test build) - the NetSurf web browser for the original Xbox
 ============================================================================
 
 This is a TEST build: diagnostics are switched on (see DIAGNOSTICS below).
 Project page: https://github.com/XadPT/NetSurfX
+
+NEW IN 0.9.4
+  - Diagnostics only: if the log file D:\NETSURF.LOG cannot be created,
+    D:\NSX-ERROR.LOG now says exactly which step failed (file open,
+    log set-up, kernel mutex), the system error code, and the free
+    memory at that moment. The open is also tried twice. No other change.
 
 NEW IN 0.9.3
   - Pages you have left are now freed within 2 seconds (it used to take

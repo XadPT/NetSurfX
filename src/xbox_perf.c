@@ -24,6 +24,7 @@
  * Addresses in NSX-CRASH.LOG are virtual addresses: look them up in the
  * nsx.map produced by the same build (tools/symbolize.py).
  */
+#include <errno.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -202,6 +203,52 @@ void nsx_diag_note(const char *path, const char *text)
 {
 	if (path && text && can_do_io())
 		append_durable(path, text, strlen(text));
+}
+
+
+unsigned long nsx_last_os_error(void)
+{
+#ifdef XBOX
+	return (unsigned long)GetLastError();
+#else
+	return (unsigned long)errno;
+#endif
+}
+
+void nsx_sleep_ms(unsigned ms)
+{
+#ifdef XBOX
+	Sleep(ms);
+#else
+	(void)ms;
+#endif
+}
+
+void nsx_log_probe(const char *path, unsigned long *create_err, int *mutex_status)
+{
+#ifdef XBOX
+	/* The C library's fopen() needs a heap block, a kernel mutex and then
+	 * CreateFile. Doing the last two by hand shows which one fails. */
+	HANDLE h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_ALWAYS,
+			       FILE_ATTRIBUTE_NORMAL, NULL);
+	if (h != INVALID_HANDLE_VALUE) {
+		*create_err = 0;
+		CloseHandle(h);
+		remove(path);
+	} else {
+		*create_err = (unsigned long)GetLastError();
+	}
+	{
+		HANDLE mh = NULL;
+		NTSTATUS st = NtCreateMutant(&mh, NULL, FALSE);
+		*mutex_status = NT_SUCCESS(st) ? 0 : (int)st;
+		if (NT_SUCCESS(st)) NtClose(mh);
+	}
+#else
+	(void)path;
+	*create_err = 0;
+	*mutex_status = 0;
+#endif
 }
 
 /* ---------------------------------------------------------------- NETSURF.LOG */

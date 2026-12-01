@@ -450,4 +450,33 @@ for tree in sorted(os.listdir(UP)):
             fh.write(name + '\n')
         done.append('upstream %s/%s' % (tree, name))
 
+# 27. utils/log.c: record at which step nslog_init() fails (fopen of the log,
+#     stream set-up, libnslog filter/callback/uncork) and the operating
+#     system error at that moment, so NSX-ERROR.LOG can say why no log exists.
+edit('netsurf/utils/log.c',
+     'nserror nslog_init(nslog_ensure_t *ensure, int *pargc, char **argv)\n{',
+     'int nsx_log_stage; /* NSX logstage */\nunsigned long nsx_log_oserr;\nextern unsigned long nsx_last_os_error(void);\n\n'
+     'nserror nslog_init(nslog_ensure_t *ensure, int *pargc, char **argv)\n{',
+     'NSX logstage')
+edit('netsurf/utils/log.c',
+     '\t	logfile = fopen(argv[2], "a+");\n',
+     '\t	logfile = fopen(argv[2], "a+");\n\t	if (logfile == NULL) { nsx_log_stage = 1; nsx_log_oserr = nsx_last_os_error(); }\n',
+     'nsx_log_stage = 1')
+edit('netsurf/utils/log.c',
+     '\t	/* failed to ensure output configuration */\n',
+     '\t	/* failed to ensure output configuration */\n\t	nsx_log_stage = 2;\n',
+     'nsx_log_stage = 2')
+edit('netsurf/utils/log.c',
+     '\t		     NETSURF_BUILTIN_LOG_FILTER) != NSERROR_OK) {\n\t	ret = NSERROR_INIT_FAILED;',
+     '\t		     NETSURF_BUILTIN_LOG_FILTER) != NSERROR_OK) {\n\t	nsx_log_stage = 3;\n\t	ret = NSERROR_INIT_FAILED;',
+     'nsx_log_stage = 3')
+edit('netsurf/utils/log.c',
+     '!= NSLOG_NO_ERROR) {\n\t	ret = NSERROR_INIT_FAILED;\n\t	verbose_log = false;\n\t} else if (nslog_uncork()',
+     '!= NSLOG_NO_ERROR) {\n\t	nsx_log_stage = 4;\n\t	ret = NSERROR_INIT_FAILED;\n\t	verbose_log = false;\n\t} else if (nslog_uncork()',
+     'nsx_log_stage = 4')
+edit('netsurf/utils/log.c',
+     '!= NSLOG_NO_ERROR) {\n\t	ret = NSERROR_INIT_FAILED;\n\t	verbose_log = false;\n\t}\n\n#endif',
+     '!= NSLOG_NO_ERROR) {\n\t	nsx_log_stage = 5;\n\t	ret = NSERROR_INIT_FAILED;\n\t	verbose_log = false;\n\t}\n\n#endif',
+     'nsx_log_stage = 5')
+
 print('alterados:', ', '.join(sorted(set(done))) or 'nada (ja aplicado)')

@@ -83,7 +83,7 @@ extern struct gui_canvas_table *framebuffer_canvas_table;
 #include "xbox_splash.h"
 #include "xbox_sites.h"
 
-#define NSX_VERSION "0.9.3-test"
+#define NSX_VERSION "0.9.4-test"
 #include "netsurf/download.h"
 #include "desktop/download.h"
 #include "framebuffer/xbox_file.h"
@@ -644,6 +644,9 @@ static void fb_update_back_forward(struct gui_window *gw);
 #else
 #define NSX_LAST_ERROR() ((unsigned long)errno)
 #endif
+
+extern int nsx_log_stage;           /* utils/log.c (NSX): step of nslog_init that failed */
+extern unsigned long nsx_log_oserr;
 
 /* janela actual (o NetSurfX so usa uma) */
 static struct gui_window *fb_current(void)
@@ -3464,33 +3467,48 @@ main(int argc, char** argv)
 		 */
 		static char *const logs[] = { "D:\\NETSURF.LOG", "D:\\NETSURF2.LOG", "E:\\NETSURF.LOG" };
 		static char *const olds[] = { "D:\\NETSURF.OLD", "D:\\NETSURF2.OLD", "E:\\NETSURF.OLD" };
-		char m[400];
+		char m[1400];
 		size_t ml = 0;
 		bool opened = false;
 
 		m[0] = '\0';
 		for (int i = 0; i < 3 && !opened; i++) {
-			FILE *t;
-			unsigned long rm_err, rn_err = 0, op_err;
+			FILE *t = NULL;
+			unsigned long rm_err, rn_err = 0, fo_err = 0, direct_err = 0;
+			int fo_errno = 0, mtx_res = -1, tries = 0;
 
 			if (!remove(olds[i])) rm_err = 0; else rm_err = NSX_LAST_ERROR();
 			if (rename(logs[i], olds[i]) != 0) rn_err = NSX_LAST_ERROR();
 			remove(logs[i]);
-			t = fopen(logs[i], "w");
+			/* a second attempt after a short pause: a transient failure is cheaper to retry than to lose the log */
+			for (tries = 1; tries <= 2 && t == NULL; tries++) {
+				errno = 0;
+				t = fopen(logs[i], "w");
+				if (t == NULL) {
+					fo_err = NSX_LAST_ERROR();
+					fo_errno = errno;
+					if (tries == 1) nsx_sleep_ms(100);
+				}
+			}
 			if (t != NULL) {
 				fclose(t);
 				xargv[2] = logs[i];
 				xargc = 3;
+				nsx_log_stage = 0;
 				opened = (nslog_init(nslog_stream_configure, &xargc, xargv) == NSERROR_OK);
 				if (opened)
 					break;
+			} else {
+				nsx_log_probe(logs[i], &direct_err, &mtx_res);
 			}
-			op_err = NSX_LAST_ERROR();
 			ml += (size_t)snprintf(m + ml, ml < sizeof m ? sizeof m - ml : 0,
-					       "NetSurfX %s: could not open %s (error %lu; "
-					       "removing the old copy: %lu, renaming: %lu)\n",
-					       NSX_VERSION, logs[i], (unsigned long)op_err,
-					       (unsigned long)rm_err, (unsigned long)rn_err);
+					       "NetSurfX %s: could not open %s: fopen %s (os error %lu, errno %d, "
+					       "tries %d); log set-up step %d (os error %lu, errno %d); "
+					       "direct create error %lu; mutex %d; free memory %u KB; "
+					       "removing the old copy: %lu, renaming: %lu\n",
+					       NSX_VERSION, logs[i], t ? "ok" : "failed", fo_err, fo_errno,
+					       tries - 1, nsx_log_stage, nsx_log_oserr, errno, direct_err,
+					       mtx_res, (unsigned)nsx_mem_free_kb(), rm_err, rn_err);
 			if (ml >= sizeof m) ml = sizeof m - 1;
 		}
 		if (m[0] != '\0') {

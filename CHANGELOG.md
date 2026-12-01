@@ -2,6 +2,11 @@
 
 All dates are 2026.
 
+## v0.9.4 (test build) — 1 Dec
+Hardware report: with JavaScript on, 5 minutes of Wikipedia with images left 22 MB free on the home page (0.9.3 fix confirmed); but `NETSURF.LOG` could not be created on D: nor on E:, with Windows error 0 and "remove/rename: 2" (no old copy), so no log of the session exists.
+- `fopen()` of the C library needs a heap block, a kernel mutex (`NtCreateMutant`) and then `CreateFile`; error 0 means the failure was not in `CreateFile`, or the open worked and `nslog_init()` failed afterwards. Patch 27 records the failing step of `nslog_init()` (open, stream set-up, libnslog filter/callback/uncork) and the error at that moment; `NSX-ERROR.LOG` also gets the `fopen` error and errno, a direct `CreateFile` probe, a direct `NtCreateMutant` probe and the free memory. The open is retried once after 100 ms.
+- No behaviour change otherwise. Normal log path checked on the PC build under ASan.
+
 ## v0.9.3 (test build) — 26 Nov
 Memory audit after the console ran out of memory on Wikipedia with JavaScript on. New PC test: `leak0..7.html` (250 paragraphs, a 120-row table, 400 script-made elements with closures and a self-referencing `window` object) follow each other by meta refresh for 150 s; heap figures from glibc `mallinfo2` on the PC build.
 - QuickJS GC point beyond the memory limit (`tools/qjs_nsx_patch.py`, applied by `build_quickjs.sh`): after each GC the next one was set at 1.5× the memory in use, so at 4.5 MB of a 6 MB limit no GC could happen before "out of memory", while the scripts of pages already left waited as garbage. The point is now halfway between use and limit. Patch 26 also runs a GC when a page's context is freed (the window's runtime is shared by all its pages).
