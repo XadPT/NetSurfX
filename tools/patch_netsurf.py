@@ -479,4 +479,14 @@ edit('netsurf/utils/log.c',
      '!= NSLOG_NO_ERROR) {\n\t	nsx_log_stage = 5;\n\t	ret = NSERROR_INIT_FAILED;\n\t	verbose_log = false;\n\t}\n\n#endif',
      'nsx_log_stage = 5')
 
+# 28. utils/log.c: the nxdk C library cannot open a file in "a+" mode. Its
+#     _PDCLIB_open() switch has no case for append|write|read-write (the
+#     mode flags of "a+"), so it returns "invalid handle" without any
+#     error code. The -V log was always opened with "a+" and so never
+#     existed. The log is only written, plain append ("a") is what is needed.
+edit('netsurf/utils/log.c',
+     'logfile = fopen(argv[2], "a+");',
+     'logfile = fopen(argv[2], "a"); /* NSX logappend: nxdk cannot open "a+" */',
+     'NSX logappend')
+
 print('alterados:', ', '.join(sorted(set(done))) or 'nada (ja aplicado)')

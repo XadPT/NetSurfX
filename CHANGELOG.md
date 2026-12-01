@@ -2,6 +2,10 @@
 
 All dates are 2026.
 
+## v0.9.5 (test build) — 1 Dec
+The 0.9.4 diagnostics showed `fopen(..., "w")` working and the log set-up failing at step 1, with Windows error 0 and errno 0: nslog_init() opens the `-V` log with `"a+"`, and nxdk's `_PDCLIB_open()` has no case for the flags of `"a+"` (append|write|read-write: its switch has `"a"` = append|write, and for `"a+"` a case without the write flag that `_PDCLIB_filemode()` never produces), so it returns an invalid handle without setting any error. Patch 28 opens the log with `"a"`. No other use of `"a+"` exists in the sources.
+- Hardware report 0.9.4: NSX-HANG.LOG, main thread stopped 8778 ms in phase "scheduler" on en.wikipedia.org/wiki/Xbox with 2672 KB free memory; no NETSURF.LOG to analyse yet.
+
 ## v0.9.4 (test build) — 1 Dec
 Hardware report: with JavaScript on, 5 minutes of Wikipedia with images left 22 MB free on the home page (0.9.3 fix confirmed); but `NETSURF.LOG` could not be created on D: nor on E:, with Windows error 0 and "remove/rename: 2" (no old copy), so no log of the session exists.
 - `fopen()` of the C library needs a heap block, a kernel mutex (`NtCreateMutant`) and then `CreateFile`; error 0 means the failure was not in `CreateFile`, or the open worked and `nslog_init()` failed afterwards. Patch 27 records the failing step of `nslog_init()` (open, stream set-up, libnslog filter/callback/uncork) and the error at that moment; `NSX-ERROR.LOG` also gets the `fopen` error and errno, a direct `CreateFile` probe, a direct `NtCreateMutant` probe and the free memory. The open is retried once after 100 ms.

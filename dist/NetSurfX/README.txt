@@ -1,8 +1,15 @@
-NetSurfX 0.9.4 (test build) - the NetSurf web browser for the original Xbox
+NetSurfX 0.9.5 (test build) - the NetSurf web browser for the original Xbox
 ============================================================================
 
 This is a TEST build: diagnostics are switched on (see DIAGNOSTICS below).
 Project page: https://github.com/XadPT/NetSurfX
+
+NEW IN 0.9.5
+  - Fix: NETSURF.LOG was never created. The Xbox C library cannot open a
+    file in "a+" mode (it fails without any error), and the log was
+    opened that way. It is now opened in plain append mode. The log is
+    needed to find out why the browser sometimes freezes for a few
+    seconds (NSX-HANG.LOG).
 
 NEW IN 0.9.4
   - Diagnostics only: if the log file D:\NETSURF.LOG cannot be created,
